@@ -3,3 +3,4 @@ id = "simhub"
 name = "SimHub"
 description = "Dashboards, overlays, bass shakers and motion"
 exec = "simhub.sh"
+depends = ["https://github.com/SimRacingOnLinux/lsu-lib-bash#v1"]

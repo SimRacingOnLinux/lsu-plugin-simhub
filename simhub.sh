@@ -3,7 +3,7 @@
 # SimHub (https://www.simhubdash.com/) plugin for linux-simracing-utils. See
 # plugins/example/ for how plugins work.
 
-source <(lsu helper common)
+source "$(lsu helper dep lsu-bash --from "${BASH_SOURCE[0]}")/lsu-common.sh" || exit 1
 
 lsu_plugin_init
 
@@ -13,9 +13,11 @@ SIMHUB_LOG="${LSU_LOGDIR}/simhub_setup.log"
 
 # SimHub maintains this itself and it is verbatim the upstream release tag, so
 # it stays accurate even for installs this script did not perform. It is read
-# straight from user.reg so a status check never has to start Wine.
+# straight from user.reg so a status check never has to start Wine. The
+# uninstaller leaves the value behind, hence the check for the program.
 simhub_installed_version() {
   [[ -f "${WINEPREFIX}/user.reg" ]] || return 0
+  [[ -f "$SIMHUB_EXE" ]] || return 0
 
   sed -n '/^\[Software\\\\SimHub\]/,/^\[/ s/^"LastInstalledVersion"="\([^"]*\)"$/\1/p' \
     "${WINEPREFIX}/user.reg" \
@@ -72,6 +74,38 @@ plugin_install() {
   else
     lsu_success "SimHub successfully installed."
   fi
+}
+
+# SimHub's own Inno Setup uninstaller. It removes what the installer put
+# there, so dashboards and settings SimHub wrote into its folder stay.
+plugin_remove() {
+  local dir="${SIMHUB_EXE%/*}" uninstaller
+
+  if [[ -z "$(simhub_installed_version)" ]]; then
+    lsu_info "SimHub is not installed."
+  else
+    uninstaller="$(ls "$dir"/unins*.exe 2> /dev/null | head -n1 || true)"
+    [[ -n "$uninstaller" ]] \
+      || lsu_unsupported "SimHub's uninstaller is missing, so SimHub stays. Delete ${dir} by hand to remove it."
+
+    lsu_info "Uninstalling SimHub..."
+    wine "$uninstaller" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART >> "$SIMHUB_LOG" 2>&1 || true
+
+    # The uninstaller hands over to a copy of itself and can return early.
+    for _ in {1..60}; do
+      [[ -f "$SIMHUB_EXE" ]] || break
+      sleep 1
+    done
+    [[ ! -f "$SIMHUB_EXE" ]] \
+      || lsu_fail "SimHub could not be uninstalled. Close SimHub if it is running and try again, see ${SIMHUB_LOG}"
+  fi
+
+  lsu_remove_launchers 'Programs\SimHub\' 'Desktop\SimHub.lnk'
+
+  if [[ -d "$dir" ]]; then
+    lsu_info "Your SimHub settings and dashboards were left in ${dir}."
+  fi
+  lsu_success "SimHub removed."
 }
 
 lsu_plugin_dispatch "$@"

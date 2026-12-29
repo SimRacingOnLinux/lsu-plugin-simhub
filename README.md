@@ -2,8 +2,16 @@
 
 Installs [SimHub](https://www.simhubdash.com/) into the linux-simracing-utils Wine environment.
 
-Pick **SimHub** in the `lsu install` menu, or run:
+Add it to an install with:
 
 ```bash
-lsu install --plugins simhub
+lsu plugin add simhub
 ```
+
+To uninstall it again:
+
+```bash
+lsu plugin remove simhub
+```
+
+This runs SimHub's own uninstaller. Dashboards and settings SimHub wrote into its folder stay.
